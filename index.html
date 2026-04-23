@@ -519,6 +519,83 @@
       cursor: pointer;
     }
     .btn-note-cancel:hover { background: #f0f0f0; }
+
+    /* Variety / Germ Rate / Plant Again */
+    .extras-row { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; }
+
+    .extras-controls {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .extras-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-right: 0.3rem;
+    }
+
+    .variety-display {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.83rem;
+      color: var(--text);
+      background: #f6f9f7;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.4rem 0.6rem;
+      cursor: pointer;
+    }
+    .variety-display:hover { background: var(--green-pale); border-color: var(--green-light); }
+    .variety-text { flex: 1; font-style: italic; }
+
+    .variety-editor { display: flex; gap: 0.4rem; align-items: center; }
+    .variety-input {
+      flex: 1;
+      padding: 0.4rem 0.65rem;
+      border: 1.5px solid var(--green-mid);
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-family: inherit;
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(64,145,108,0.10);
+    }
+
+    .rate-btns { display: inline-flex; border-radius: 6px; overflow: hidden; border: 1.5px solid var(--border); }
+
+    .rate-btn {
+      padding: 0.25rem 0.6rem;
+      border: none;
+      background: var(--white);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all 0.12s;
+      border-right: 1px solid var(--border);
+    }
+    .rate-btn:last-child { border-right: none; }
+    .rate-btn:hover { background: #f0f0f0; }
+
+    .rate-btn.rate-good.rate-active  { background: #d8f3dc; color: #1a5e36; }
+    .rate-btn.rate-meh.rate-active   { background: #fff8dc; color: #856a00; }
+    .rate-btn.rate-poor.rate-active  { background: #fde8d8; color: #8b3a10; }
+
+    .plant-again-label {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.82rem;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+    .plant-again-label input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--green-mid); cursor: pointer; }
   </style>
 </head>
 <body>
@@ -830,6 +907,9 @@
       germinated: false,
       germinatedDate: null,
       notes: "",
+      variety: "",
+      germRate: null,
+      plantAgain: false,
     });
 
     save();
@@ -910,6 +990,73 @@
   function cancelNote(id) {
     const item = plantings.find(p => p.id === id);
     renderNoteSection(item);
+  }
+
+  // --- Variety ---
+  function renderVarietySection(item) {
+    const sec = document.getElementById("variety-" + item.id);
+    if (!sec) return;
+    if (item.variety) {
+      sec.innerHTML = `<div class="variety-display" onclick="editVariety(${item.id})">
+        <span class="extras-label">Variety:</span>
+        <span class="variety-text">${escHtml(item.variety)}</span>
+        <span class="note-edit-hint">edit</span>
+      </div>`;
+    } else {
+      sec.innerHTML = `<button class="btn-add-note" onclick="editVariety(${item.id})">+ Add variety</button>`;
+    }
+  }
+
+  function editVariety(id) {
+    const item = plantings.find(p => p.id === id);
+    const sec = document.getElementById("variety-" + id);
+    sec.innerHTML = `<div class="variety-editor">
+      <input type="text" class="variety-input" id="variety-input-${id}"
+        placeholder="e.g. Sungold, Roma, Nantes…" value="${escHtml(item.variety || "")}" />
+      <button class="btn-note-save" onclick="saveVariety(${id})">Save</button>
+      <button class="btn-note-cancel" onclick="cancelVariety(${id})">Cancel</button>
+    </div>`;
+    const inp = document.getElementById("variety-input-" + id);
+    inp.focus();
+    inp.setSelectionRange(inp.value.length, inp.value.length);
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") saveVariety(id); });
+  }
+
+  function saveVariety(id) {
+    const item = plantings.find(p => p.id === id);
+    const inp = document.getElementById("variety-input-" + id);
+    if (!inp) return;
+    item.variety = inp.value.trim();
+    save();
+    renderVarietySection(item);
+  }
+
+  function cancelVariety(id) {
+    renderVarietySection(plantings.find(p => p.id === id));
+  }
+
+  // --- Germination Rate ---
+  function setGermRate(id, rate) {
+    const item = plantings.find(p => p.id === id);
+    item.germRate = item.germRate === rate ? null : rate;
+    save();
+    renderRateBtns(item);
+  }
+
+  function renderRateBtns(item) {
+    const wrap = document.getElementById("rate-" + item.id);
+    if (!wrap) return;
+    wrap.innerHTML = ['good','meh','poor'].map(r =>
+      `<button class="rate-btn rate-${r}${item.germRate === r ? ' rate-active' : ''}"
+        onclick="setGermRate(${item.id}, '${r}')">${r[0].toUpperCase() + r.slice(1)}</button>`
+    ).join('');
+  }
+
+  // --- Plant Again ---
+  function togglePlantAgain(id, checked) {
+    const item = plantings.find(p => p.id === id);
+    item.plantAgain = checked;
+    save();
   }
 
   function setFilter(f, btn) {
@@ -1021,6 +1168,34 @@
                    </div>`
                 : `<button class="btn-add-note" onclick="editNote(${item.id})">✏️ Add note</button>`
               }
+            </div>
+            <div class="extras-row">
+              <div id="variety-${item.id}">
+                ${item.variety
+                  ? `<div class="variety-display" onclick="editVariety(${item.id})">
+                       <span class="extras-label">Variety:</span>
+                       <span class="variety-text">${escHtml(item.variety)}</span>
+                       <span class="note-edit-hint">edit</span>
+                     </div>`
+                  : `<button class="btn-add-note" onclick="editVariety(${item.id})">+ Add variety</button>`
+                }
+              </div>
+              <div class="extras-controls">
+                <div style="display:flex;align-items:center;gap:0.35rem;">
+                  <span class="extras-label">Germination:</span>
+                  <div class="rate-btns" id="rate-${item.id}">
+                    ${['good','meh','poor'].map(r =>
+                      `<button class="rate-btn rate-${r}${item.germRate === r ? ' rate-active' : ''}"
+                        onclick="setGermRate(${item.id}, '${r}')">${r[0].toUpperCase() + r.slice(1)}</button>`
+                    ).join('')}
+                  </div>
+                </div>
+                <label class="plant-again-label">
+                  <input type="checkbox" ${item.plantAgain ? 'checked' : ''}
+                    onchange="togglePlantAgain(${item.id}, this.checked)" />
+                  <span>Plant again next season</span>
+                </label>
+              </div>
             </div>
           </div>
           <div class="plant-actions">
