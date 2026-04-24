@@ -193,6 +193,13 @@
     }
 
     .no-indoor { color: var(--muted); font-style: italic; }
+
+    .custom-note {
+      font-size: 0.83rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+      line-height: 1.5;
+    }
   </style>
 </head>
 <body>
@@ -242,6 +249,26 @@
           </tr>
         </thead>
         <tbody id="calTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="customPlantsCard" style="display:none;">
+    <h2>🌱 Custom Plants</h2>
+    <p class="custom-note">
+      Plants you've added via the tracker. Germination and harvest windows are shown instead of
+      calendar-specific planting dates.
+    </p>
+    <div class="cal-table-wrap">
+      <table class="cal-table">
+        <thead>
+          <tr>
+            <th>Plant</th>
+            <th>Season</th>
+            <th>Germination</th>
+            <th>Days to Harvest</th>
+          </tr>
+        </thead>
+        <tbody id="customPlantsBody"></tbody>
       </table>
     </div>
   </div>
@@ -342,6 +369,34 @@
   }
 
   renderCalendar();
+
+  function renderCustomPlants() {
+    const plants = JSON.parse(localStorage.getItem("gardenCustomPlants") || "[]");
+    const card   = document.getElementById("customPlantsCard");
+    const tbody  = document.getElementById("customPlantsBody");
+
+    if (plants.length === 0) { card.style.display = "none"; return; }
+
+    card.style.display = "";
+    tbody.innerHTML = plants.map(p => {
+      const seasonLabel = p.season === "cool"
+        ? `<span class="season-badge season-cool">Cool</span>`
+        : p.season === "warm"
+          ? `<span class="season-badge season-warm">Warm</span>`
+          : `<span class="no-indoor">—</span>`;
+      const harvestCell = (p.minHarvest && p.maxHarvest)
+        ? `${p.minHarvest}–${p.maxHarvest} days from seed`
+        : `<span class="no-indoor">Not specified</span>`;
+      return `<tr>
+        <td>${p.emoji || "🌱"} ${p.name}</td>
+        <td>${seasonLabel}</td>
+        <td>${p.minDays}–${p.maxDays} days</td>
+        <td>${harvestCell}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  renderCustomPlants();
 </script>
 </body>
 </html>

@@ -596,6 +596,116 @@
       user-select: none;
     }
     .plant-again-label input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--green-mid); cursor: pointer; }
+
+    /* Weather widget */
+    .weather-card {
+      background: var(--white);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .weather-card h2 {
+      font-size: 1.1rem;
+      color: var(--green-dark);
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .weather-sections {
+      display: flex;
+      gap: 0;
+      align-items: stretch;
+    }
+
+    .weather-section {
+      flex: 1;
+      padding: 0 1.25rem;
+    }
+
+    .weather-section:first-child { padding-left: 0; }
+    .weather-section:last-child  { padding-right: 0; }
+
+    .weather-divider {
+      width: 1px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    .weather-section-label {
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.4rem;
+    }
+
+    .weather-value {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .weather-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.2rem;
+    }
+
+    .forecast-days {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .forecast-day {
+      flex: 1;
+      text-align: center;
+      background: var(--cream);
+      border-radius: 8px;
+      padding: 0.5rem 0.25rem;
+    }
+
+    .forecast-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .forecast-icon { font-size: 1.4rem; margin: 0.2rem 0; }
+
+    .forecast-temps { font-size: 0.88rem; font-weight: 600; }
+    .temp-high { color: var(--orange); }
+    .temp-sep  { color: var(--muted); margin: 0 0.1rem; }
+    .temp-low  { color: var(--green-mid); }
+
+    .weather-footer {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 1rem;
+      padding-top: 0.65rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .weather-loading, .weather-error {
+      font-size: 0.88rem;
+      color: var(--muted);
+      text-align: center;
+      padding: 0.75rem 0;
+      font-style: italic;
+    }
+
+    @media (max-width: 600px) {
+      .weather-sections { flex-direction: column; gap: 1rem; }
+      .weather-divider { display: none; }
+      .weather-section { padding: 0; }
+    }
   </style>
 </head>
 <body>
@@ -627,6 +737,12 @@
 </header>
 
 <main>
+  <!-- Weather -->
+  <div class="weather-card">
+    <h2>🌤️ Local Weather</h2>
+    <div id="weatherWidget"><div class="weather-loading">Loading weather…</div></div>
+  </div>
+
   <!-- Stats -->
   <div class="stats">
     <div class="stat-box">
@@ -694,7 +810,7 @@
             <option value="Turnip">Turnip</option>
             <option value="Zucchini">Zucchini</option>
           </optgroup>
-          <optgroup label="Custom">
+          <optgroup label="Custom" id="customOptgroup">
             <option value="__custom__">+ Add custom plant...</option>
           </optgroup>
         </select>
@@ -710,11 +826,19 @@
 
     <!-- Custom plant fields (hidden by default) -->
     <div class="custom-row" id="customRow" style="display:none">
-      <div class="custom-name-row">
+      <div class="custom-name-row" style="grid-template-columns: 1fr auto;">
         <div>
           <label for="customName">Plant Name</label>
           <input type="text" id="customName" placeholder="e.g. Dragon Tongue Bean" autocomplete="off" />
           <div class="autofill-hint" id="autofillHint"></div>
+        </div>
+        <div>
+          <label for="customSeason">Season</label>
+          <select id="customSeason">
+            <option value="">Unknown</option>
+            <option value="cool">Cool Season</option>
+            <option value="warm">Warm Season</option>
+          </select>
         </div>
       </div>
       <div class="custom-days-row">
@@ -835,7 +959,19 @@
   };
 
   let plantings = JSON.parse(localStorage.getItem("gardenPlantings") || "[]");
+  let customPlants = JSON.parse(localStorage.getItem("gardenCustomPlants") || "[]");
   let currentFilter = "all";
+
+  function populateCustomOptions() {
+    const optgroup = document.getElementById("customOptgroup");
+    optgroup.querySelectorAll("option:not([value='__custom__'])").forEach(o => o.remove());
+    customPlants.forEach(p => {
+      const opt = document.createElement("option");
+      opt.value = p.name;
+      opt.textContent = p.name;
+      optgroup.insertBefore(opt, optgroup.querySelector("[value='__custom__']"));
+    });
+  }
 
   // Set today as default date
   document.getElementById("plantDate").valueAsDate = new Date();
@@ -893,9 +1029,22 @@
       if ((minHarvest || maxHarvest) && (!minHarvest || !maxHarvest || minHarvest > maxHarvest)) {
         alert("Please enter valid min/max harvest days (or leave both blank)."); return;
       }
+      if (!customPlants.find(p => p.name.toLowerCase() === name.toLowerCase())) {
+        const season = document.getElementById("customSeason").value || null;
+        customPlants.push({ name, minDays, maxDays, emoji, minHarvest, maxHarvest, season });
+        localStorage.setItem("gardenCustomPlants", JSON.stringify(customPlants));
+        populateCustomOptions();
+      }
     } else if (select.value && GERM_DATA[select.value]) {
       name = select.value;
       [minDays, maxDays, emoji, minHarvest, maxHarvest] = GERM_DATA[name];
+    } else if (select.value) {
+      const cp = customPlants.find(p => p.name === select.value);
+      if (cp) {
+        ({ name, minDays, maxDays, emoji, minHarvest, maxHarvest } = cp);
+      } else {
+        alert("Please select a plant."); return;
+      }
     } else {
       alert("Please select a plant."); return;
     }
@@ -908,6 +1057,7 @@
       germinatedDate: null,
       notes: "",
       variety: "",
+      pot: "",
       germRate: null,
       plantAgain: false,
     });
@@ -920,6 +1070,7 @@
     document.getElementById("plantDate").valueAsDate = new Date();
     document.getElementById("customRow").style.display = "none";
     document.getElementById("customName").value = "";
+    document.getElementById("customSeason").value = "";
     document.getElementById("customGermMin").value = "";
     document.getElementById("customGermMax").value = "";
     document.getElementById("customHarvestMin").value = "";
@@ -1033,6 +1184,48 @@
 
   function cancelVariety(id) {
     renderVarietySection(plantings.find(p => p.id === id));
+  }
+
+  // --- Pot # ---
+  function renderPotSection(item) {
+    const sec = document.getElementById("pot-" + item.id);
+    if (!sec) return;
+    if (item.pot) {
+      sec.innerHTML = `<div class="variety-display" onclick="editPot(${item.id})" style="min-width:60px;">
+        <span class="variety-text">${escHtml(item.pot)}</span>
+        <span class="note-edit-hint">edit</span>
+      </div>`;
+    } else {
+      sec.innerHTML = `<button class="btn-add-note" onclick="editPot(${item.id})">+ Add</button>`;
+    }
+  }
+
+  function editPot(id) {
+    const item = plantings.find(p => p.id === id);
+    const sec = document.getElementById("pot-" + id);
+    sec.innerHTML = `<div class="variety-editor">
+      <input type="text" class="variety-input" id="pot-input-${id}"
+        placeholder="e.g. 3" value="${escHtml(item.pot || "")}" style="width:80px;" />
+      <button class="btn-note-save" onclick="savePot(${id})">Save</button>
+      <button class="btn-note-cancel" onclick="cancelPot(${id})">Cancel</button>
+    </div>`;
+    const inp = document.getElementById("pot-input-" + id);
+    inp.focus();
+    inp.select();
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") savePot(id); });
+  }
+
+  function savePot(id) {
+    const item = plantings.find(p => p.id === id);
+    const inp = document.getElementById("pot-input-" + id);
+    if (!inp) return;
+    item.pot = inp.value.trim();
+    save();
+    renderPotSection(item);
+  }
+
+  function cancelPot(id) {
+    renderPotSection(plantings.find(p => p.id === id));
   }
 
   // --- Germination Rate ---
@@ -1182,6 +1375,18 @@
               </div>
               <div class="extras-controls">
                 <div style="display:flex;align-items:center;gap:0.35rem;">
+                  <span class="extras-label">Pot #:</span>
+                  <div id="pot-${item.id}">
+                    ${item.pot
+                      ? `<div class="variety-display" onclick="editPot(${item.id})" style="min-width:60px;">
+                           <span class="variety-text">${escHtml(item.pot)}</span>
+                           <span class="note-edit-hint">edit</span>
+                         </div>`
+                      : `<button class="btn-add-note" onclick="editPot(${item.id})">+ Add</button>`
+                    }
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.35rem;">
                   <span class="extras-label">Germination:</span>
                   <div class="rate-btns" id="rate-${item.id}">
                     ${['good','meh','poor'].map(r =>
@@ -1206,7 +1411,113 @@
     }).join("");
   }
 
+  // Weather – Open-Meteo (no API key required)
+  const WX_LAT = 40.5126, WX_LON = -74.864;
+
+  async function loadWeather() {
+    const widget = document.getElementById("weatherWidget");
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${WX_LAT}&longitude=${WX_LON}` +
+        `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max` +
+        `&temperature_unit=fahrenheit&precipitation_unit=inch` +
+        `&timezone=America%2FNew_York&past_days=14&forecast_days=7`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+
+      const { time, temperature_2m_max, temperature_2m_min,
+              precipitation_sum, precipitation_probability_max } = data.daily;
+
+      const today = new Date().toISOString().split("T")[0];
+      const todayIdx = time.indexOf(today);
+      if (todayIdx === -1) throw new Error("today not in response");
+
+      // Last rain: most recent past day with > 0.01"
+      let lastRainDate = null, lastRainIn = 0;
+      for (let i = todayIdx - 1; i >= 0; i--) {
+        if ((precipitation_sum[i] || 0) > 0.01) {
+          lastRainDate = time[i];
+          lastRainIn   = precipitation_sum[i];
+          break;
+        }
+      }
+
+      // Next rain: today or upcoming day with >= 30% chance or > 0.01" forecast
+      let nextRainDate = null, nextRainIn = 0, nextRainProb = 0;
+      for (let i = todayIdx; i < time.length; i++) {
+        const prob   = precipitation_probability_max[i] || 0;
+        const precip = precipitation_sum[i] || 0;
+        if (prob >= 30 || precip > 0.01) {
+          nextRainDate = time[i];
+          nextRainIn   = precip;
+          nextRainProb = prob;
+          break;
+        }
+      }
+
+      // 3-day forecast starting today
+      const forecast = [];
+      for (let i = todayIdx; i < todayIdx + 3 && i < time.length; i++) {
+        forecast.push({
+          date:       time[i],
+          high:       Math.round(temperature_2m_max[i] || 0),
+          low:        Math.round(temperature_2m_min[i] || 0),
+          precipProb: precipitation_probability_max[i] || 0,
+        });
+      }
+
+      const fmtDate  = d => new Date(d + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      const dayLabel = (d, i) => i === 0 ? "Today"
+        : new Date(d + "T00:00:00").toLocaleDateString("en-US", { weekday: "short" });
+      const skyIcon  = p => p >= 70 ? "🌧️" : p >= 40 ? "🌦️" : p >= 20 ? "⛅" : "☀️";
+
+      widget.innerHTML = `
+        <div class="weather-sections">
+          <div class="weather-section">
+            <div class="weather-section-label">🌧️ Last Rain</div>
+            ${lastRainDate
+              ? `<div class="weather-value">${fmtDate(lastRainDate)}</div>
+                 <div class="weather-sub">${lastRainIn.toFixed(2)}" received</div>`
+              : `<div class="weather-value" style="font-size:.9rem;">No rain in 14+ days</div>`}
+          </div>
+          <div class="weather-divider"></div>
+          <div class="weather-section">
+            <div class="weather-section-label">🌦️ Next Rain</div>
+            ${nextRainDate
+              ? `<div class="weather-value">${nextRainDate === today ? "Today" : fmtDate(nextRainDate)}</div>
+                 <div class="weather-sub">${nextRainProb}% chance · ~${nextRainIn.toFixed(2)}"</div>`
+              : `<div class="weather-value" style="font-size:.9rem;">None in 7-day forecast</div>`}
+          </div>
+          <div class="weather-divider"></div>
+          <div class="weather-section">
+            <div class="weather-section-label">🌡️ 3-Day Forecast</div>
+            <div class="forecast-days">
+              ${forecast.map((f, i) => `
+                <div class="forecast-day">
+                  <div class="forecast-label">${dayLabel(f.date, i)}</div>
+                  <div class="forecast-icon">${skyIcon(f.precipProb)}</div>
+                  <div class="forecast-temps">
+                    <span class="temp-high">${f.high}°</span>
+                    <span class="temp-sep">/</span>
+                    <span class="temp-low">${f.low}°</span>
+                  </div>
+                </div>`).join("")}
+            </div>
+          </div>
+        </div>
+        <div class="weather-footer">
+          📍 Flemington, NJ · 08822 &nbsp;·&nbsp;
+          Updated ${new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+        </div>`;
+    } catch(err) {
+      document.getElementById("weatherWidget").innerHTML =
+        `<div class="weather-error">⚠️ Weather data unavailable</div>`;
+    }
+  }
+
   render();
+  populateCustomOptions();
+  loadWeather();
 </script>
 </body>
 </html>
